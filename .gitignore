@@ -1,3 +1,5 @@
 tmp
 inc/secrets.inc.php
 vendor
+uploads/*
+!uploads/.htaccess

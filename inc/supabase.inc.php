@@ -34,15 +34,16 @@ function getEvenement($id)
 
 function prepareEvenement($evenement)
 {
-    if ($evenement['image_url']) {
+    if (!empty($evenement['image_url'])) {
+        $evenement['image_source'] = $evenement['image_url'];
 
         $hash = sha1($evenement['image_url']);
         $file = realpath(__DIR__ . '/../tmp/') . '/' . $hash . '.jpg';
         if (!file_exists($file)) {
-            $c = file_get_contents($evenement['image_url']);
-            if ($c) {
+            $c = @file_get_contents($evenement['image_url']);
+            $original = $c ? @imagecreatefromstring($c) : false;
+            if ($original) {
                 // Resize and compress image
-                $original = imagecreatefromstring($c);
                 $width = imagesx($original);
                 $height = imagesy($original);
                 $new_width = 1200;
@@ -54,7 +55,7 @@ function prepareEvenement($evenement)
                 imagedestroy($new_image);
             }
         }
-        $evenement['image_url'] = baseUrl() . 'tmp/' . $hash . '.jpg';
+        $evenement['image_url'] = file_exists($file) ? baseUrl() . 'tmp/' . $hash . '.jpg' : null;
     }
     return $evenement;
 }
@@ -64,6 +65,18 @@ function getEvenements()
         'order' => 'id.desc'
     ];
     return supabase()->read('evenements', $criteria);
+}
+function getEvenementsAVenir()
+{
+    $query = 'withdate=eq.true&date=gte.' . date('Y-m-d') . '&order=date.asc,heure.asc.nullsfirst';
+    $liste = supabase()->read('evenements', $query);
+    return is_array($liste) && !isset($liste['code']) ? $liste : [];
+}
+function getEvenementsPasses($limite = 12)
+{
+    $query = 'withdate=eq.true&date=lt.' . date('Y-m-d') . '&order=date.desc,heure.desc.nullslast&limit=' . intval($limite);
+    $liste = supabase()->read('evenements', $query);
+    return is_array($liste) && !isset($liste['code']) ? $liste : [];
 }
 function  upsertEvenement($data)
 {
@@ -91,6 +104,19 @@ function  upsertEvenement($data)
     } else {
         me($ret, $data, $response);
     }
+}
+function cloneEvenement($id)
+{
+    // Lecture brute (sans prepareEvenement qui réécrit image_url)
+    $source = supabase()->read('evenements', ['id' => $id])[0] ?? false;
+    if (!$source) return false;
+    $champs = ['evenement', 'description', 'lieu', 'withdate', 'date', 'heure', 'couleur', 'logo', 'image_url', 'calendrier'];
+    $data = ['id' => ''];
+    foreach ($champs as $champ) {
+        $data[$champ] = $source[$champ] ?? null;
+    }
+    $data['evenement'] = ($source['evenement'] ?? '') . ' (copie)';
+    return upsertEvenement($data);
 }
 function getParticipation($email, $id_evenement)
 {

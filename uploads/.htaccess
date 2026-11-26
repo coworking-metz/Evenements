@@ -1,0 +1,13 @@
+# Dossier d'uploads : aucune exécution de code (PHP-FPM via SetHandler dans le vhost)
+SetHandler none
+Options -ExecCGI -Indexes
+RemoveHandler .php .phtml .phar .pl .py .cgi
+RemoveType .php .phtml .phar
+<FilesMatch "(?i)\.(php[0-9]?|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+# Seules les images sont servies
+<FilesMatch "^(?!.*\.(jpg|png|webp|gif)$)">
+    Require all denied
+</FilesMatch>
+Header set X-Content-Type-Options "nosniff"
